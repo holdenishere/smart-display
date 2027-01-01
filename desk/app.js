@@ -11,8 +11,6 @@ const CONFIG = {
   GEMINI_MODEL: "gemini-2.5-flash",
 };
 const $ = (s) => document.querySelector(s),
-  all = (s) => [...document.querySelectorAll(s)],
-  put = (s, v) => ($(s).textContent = v),
   get = (k) => JSON.parse(localStorage.getItem("aura." + k) || "null"),
   save = (k, v) => localStorage.setItem("aura." + k, JSON.stringify(v)),
   cfg = { ...CONFIG, ...get("settings") },
@@ -26,11 +24,31 @@ let auth = get("auth"),
   end = get("end"),
   speaker = false,
   blocked = 0;
+
+let redraw = () => {},
+  dialog = "",
+  message = "",
+  answer = "What can I help with?",
+  forecast = { icon: "cloud-sun", name: "Weather", degrees: "", limits: "" };
 function toast(s) {
   clearTimeout(notice);
-  put("output", s);
-  $("output").hidden = false;
-  notice = setTimeout(() => ($("output").hidden = true), 3800);
+  message = s;
+  redraw();
+  notice = setTimeout(() => {
+    message = "";
+    redraw();
+  }, 3800);
+}
+function settings() {
+  dialog = "settings";
+  redraw();
+}
+function clock() {
+  redraw();
+}
+function put(_, s) {
+  answer = s;
+  redraw();
 }
 const fail = (e) => toast(e.message || String(e));
 function fit() {
@@ -68,85 +86,20 @@ function waves() {
   }
 }
 waves();
-function view(n) {
-  $("main").scrollTop = 0;
-  screenName = n;
-  all("section").forEach((s) => s.classList.toggle("active", s.id === n));
-  all("nav button").forEach((b, i) => {
-    b.classList.toggle("selected", b.dataset.action === n);
-    if (b.dataset.action === n)
-      $("nav").style.setProperty("--tab", i * 132 + "px");
-  });
-  clock();
-}
-const btn = (action, icon, label = action) =>
-  '<button data-action="' +
-  action +
-  '" aria-label="' +
-  label +
-  '" data-icon="' +
-  icon +
-  '"></button>';
-all(".controls").forEach(
-  (el, i) =>
-    (el.innerHTML =
-      '<input aria-label="Track position" type="range" class="seek" max="1000"><div class="times"><span></span><span></span></div><div class="transport">' +
-      (i ? btn("shuffle", "shuffle") : btn("heart", "heart", "Like")) +
-      btn("previous", "skip-back") +
-      btn("toggle", "pause", "Play or pause") +
-      btn("next", "skip-forward") +
-      (i ? btn("repeat", "repeat") : btn("buddy", "sparkles", "AI Buddy")) +
-      "</div>"),
-);
-all("[data-icon]").forEach((el) =>
-  el.insertAdjacentHTML("afterbegin", icons[el.dataset.icon]),
-);
 const fmt = (s) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-function clock() {
-  let d = new Date(),
-    h = d.getHours(),
-    t = (h % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0"),
-    part = h < 12 ? "AM" : "PM";
-  if ($("#clock").textContent !== t + part)
-    $("#clock").innerHTML = t + "<span>" + part + "</span>";
-  put(
-    "#date",
-    d.toLocaleDateString("en-US", {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-    }),
-  );
-  let focus = get("focus");
-  put(
-    "#greeting",
-    focus?.day === d.toDateString()
-      ? focus.text
-      : "Good " + (h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"),
-  );
-  put(
-    "#status",
-    screenName === "home"
-      ? ""
-      : t + " " + part + "   " + $("#degrees").textContent,
-  );
-  $("#timer").hidden = !end;
-  if (end)
-    put(
-      "#timer",
-      end > Date.now()
-        ? fmt(Math.ceil((end - Date.now()) / 1000))
-        : "Time’s up!",
-    );
-}
+
 async function weather() {
   let f = cfg.TEMP_UNIT === "F",
     sample = cfg.WEATHER_LAT == null || cfg.WEATHER_LON == null;
+
   if (sample && !demo) {
-    $("#sky").innerHTML = icons["cloud-sun"];
-    put("#degrees", "");
-    put("#forecast", "Set weather location");
+    forecast = {
+      icon: "cloud-sun",
+      name: "Set weather location",
+      degrees: "",
+      limits: "",
+    };
     weatherText = "Enter coordinates in Settings.";
     return;
   }
@@ -172,9 +125,13 @@ async function weather() {
       low = Math.round(daily.temperature_2m_min[0]);
     } catch {
       weatherText = "Weather unavailable. Check network and coordinates.";
-      put("#forecast", "Weather offline");
-      put("#degrees", "");
-      $("#sky").innerHTML = icons["cloud"];
+
+      forecast = {
+        icon: "cloud",
+        name: "Weather offline",
+        degrees: "",
+        limits: "",
+      };
       return;
     }
   }
@@ -192,10 +149,13 @@ async function weather() {
               : (code >= 71 && code <= 77) || code >= 85
                 ? ["cloud-snow", "Snow"]
                 : ["cloud-rain", "Rain"];
-  $("#sky").innerHTML = icons[icon];
-  put("#degrees", temp + "°");
-  $("#forecast").innerHTML =
-    name + "<small>H: " + high + "°　L: " + low + "°</small>";
+
+  forecast = {
+    icon,
+    name,
+    degrees: temp + "°",
+    limits: "H: " + high + "°   L: " + low + "°",
+  };
   weatherText =
     (sample ? "Demo weather • " : "") +
     name +
@@ -243,30 +203,14 @@ function setTime(v) {
   position = v;
   stamp = Date.now();
 }
-function range(el, v) {
-  if (!el.matches(":active")) {
-    el.value = v;
-    paint(el);
-  }
-}
-function paint(el) {
-  el.style.setProperty("--p", (100 * el.value) / el.max + "%");
-}
-$("#volume").max = 100;
+
 function progress() {
   let s = now(),
     d = track?.duration || 0;
   if (d && demo && playing && s >= d) {
     if (repeat === "track") setTime(0);
     else action("next");
-    return;
   }
-  all(".seek").forEach((el) => {
-    range(el, d ? (s / d) * 1000 : 0);
-    let row = el.nextElementSibling;
-    row.firstChild.textContent = fmt(s);
-    row.lastChild.textContent = fmt(d);
-  });
 }
 function palette(url) {
   let style = $("main").style;
@@ -301,54 +245,16 @@ function palette(url) {
   };
   im.src = url;
 }
+
 function render() {
-  document.body.classList.toggle("live", playing);
-  put(
-    "#playing",
-    playing
-      ? "Now playing"
-      : track
-        ? "Paused"
-        : auth
-          ? "Spotify idle"
-          : "Connect Spotify",
-  );
-  all("h2").forEach((e) => (e.textContent = track?.name || "Nothing playing"));
-  all(".info small,.album small").forEach(
-    (e, i) =>
-      (e.textContent = track
-        ? track.artist + (i ? " · " + track.album : "")
-        : auth
-          ? "Open Spotify on a device"
-          : "Tap play to connect"),
-  );
   let url = track?.art || "";
-  if (artURL !== url || !$("img").getAttribute("src")) {
+  if (url !== artURL) {
     artURL = url;
-    all("img").forEach((el) => (el.src = url || "cover.webp"));
     palette(url);
   }
-  all("img").forEach(
-    (el) =>
-      (el.style.filter = demo
-        ? "hue-rotate(" + index * -42 + "deg)"
-        : track
-          ? ""
-          : "grayscale(1)"),
-  );
-  all("[data-action=toggle]").forEach(
-    (e) => (e.innerHTML = icons[playing ? "pause" : "play"]),
-  );
-  $("[data-action=heart]").classList.toggle("liked", liked);
-  $("[data-action=shuffle]").classList.toggle("on", shuffle);
-  let r = $("[data-action=repeat]");
-  r.classList.toggle("on", repeat !== "off");
-  r.innerHTML = icons[repeat === "track" ? "repeat-1" : "repeat"];
-  $("#device").innerHTML = icons.speaker;
-  $("#device").append(device);
-  range($("#volume"), volume);
-  progress();
+  redraw();
 }
+
 const base64 = (bytes) =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)))
     .replace(/\+/g, "-")
@@ -556,112 +462,6 @@ async function action(n, value) {
   clearTimeout(pollId);
   pollId = setTimeout(poll, 450);
 }
-all("input[type=range]").forEach((el) => {
-  el.oninput = () => paint(el);
-  el.onchange = () => {
-    let v = Number(el.value);
-    (el.id
-      ? action("volume", v)
-      : action("seek", (v * (track?.duration || 0)) / 1000)
-    ).catch(fail);
-  };
-});
-function panel(name, html = "") {
-  put("#heading", name);
-  $("aside").hidden = false;
-  $("#panel").innerHTML = html;
-  $("#panel").scrollTop = 0;
-}
-function choice(name, fn) {
-  let b = document.createElement("button");
-  b.textContent = name;
-  b.onclick = () => Promise.resolve().then(fn).catch(fail);
-  $("#panel").append(b);
-}
-function closePanel() {
-  $("aside").hidden = true;
-  $("#panel").replaceChildren();
-}
-function settings() {
-  panel(
-    "Desk settings" +
-      (demo ? " · Demo mode" : auth ? " · Connected" : " · Offline"),
-    '<div class="grid"></div>',
-  );
-  let fields = {
-      DEMO_MODE: ["Demo mode", ["true", "false"]],
-      SPOTIFY_CLIENT_ID: ["Spotify client ID"],
-      WEATHER_LAT: ["Latitude", "number"],
-      WEATHER_LON: ["Longitude", "number"],
-      TEMP_UNIT: ["Temperature", ["F", "C"]],
-      AI_PROVIDER: ["AI provider", ["groq", "gemini"]],
-      AI_API_KEY: ["API key · this session", "password"],
-      FOCUS: ["Today’s focus"],
-    },
-    inputs = {};
-  for (let [k, [label, type]] of Object.entries(fields)) {
-    let l = document.createElement("label");
-    l.textContent = label;
-    let el = (inputs[k] = document.createElement(
-      Array.isArray(type) ? "select" : "input",
-    ));
-    if (Array.isArray(type)) type.forEach((v) => el.add(new Option(v, v)));
-    else el.type = type || "text";
-    el.autocomplete = "off";
-    el.value =
-      k === "AI_API_KEY"
-        ? sessionStorage.getItem("aura.key." + cfg.AI_PROVIDER) || ""
-        : k === "FOCUS"
-          ? get("focus")?.day === new Date().toDateString()
-            ? get("focus").text
-            : ""
-          : (cfg[k] ?? "");
-    l.append(el);
-    $(".grid").append(l);
-  }
-  inputs.AI_PROVIDER.onchange = () =>
-    (inputs.AI_API_KEY.value =
-      sessionStorage.getItem("aura.key." + inputs.AI_PROVIDER.value) || "");
-  function apply(connect) {
-    let data = Object.fromEntries(
-      Object.entries(inputs).map(([k, v]) => [k, v.value.trim()]),
-    );
-    let { AI_API_KEY, FOCUS, ...opts } = data;
-    for (let k of ["WEATHER_LAT", "WEATHER_LON"]) {
-      opts[k] = data[k] === "" ? null : Number(data[k]);
-      if (Math.abs(opts[k]) > (k === "WEATHER_LAT" ? 90 : 180))
-        throw Error("Invalid coordinates");
-    }
-    if ((opts.WEATHER_LAT === null) !== (opts.WEATHER_LON === null))
-      throw Error("Enter both coordinates");
-    opts.DEMO_MODE = !connect && opts.DEMO_MODE === "true";
-    if (connect && !opts.SPOTIFY_CLIENT_ID)
-      throw Error("Enter a Spotify client ID");
-    if (opts.SPOTIFY_CLIENT_ID !== cfg.SPOTIFY_CLIENT_ID) save("auth", null);
-    save(
-      "focus",
-      FOCUS
-        ? { day: new Date().toDateString(), text: FOCUS.slice(0, 36) }
-        : null,
-    );
-    sessionStorage.setItem("aura.key." + opts.AI_PROVIDER, AI_API_KEY);
-    save("settings", opts);
-    Object.assign(cfg, opts);
-    if (connect) return login();
-    location.reload();
-  }
-  choice("Save settings", () => apply(false));
-  choice("Save & connect Spotify", () => apply(true));
-  if (auth)
-    choice("Disconnect Spotify", () => {
-      save("auth", null);
-      location.reload();
-    });
-  $("#panel").insertAdjacentHTML(
-    "beforeend",
-    '<p>Blank coordinates use sample weather in demo. <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather by Open-Meteo</a></p>',
-  );
-}
 async function search(q, type = "track,artist,playlist") {
   if (demo)
     return songs
@@ -677,65 +477,6 @@ async function search(q, type = "track,artist,playlist") {
         .filter(Boolean)
         .map((s) => ({ ...s, artist: s.artists?.[0]?.name || t })),
     );
-}
-function results(items) {
-  if (!items.length) $("#panel").append("No results");
-  for (let item of items)
-    choice(item.name + " · " + item.artist, async () => {
-      await action("launch", item.uri);
-      closePanel();
-    });
-}
-async function openList(n) {
-  if (n === "devices") {
-    panel("Play on");
-    let list = demo
-      ? ["Desk speakers", "Phone", "PC"].map((name) => ({ name, id: name }))
-      : (await api("me/player/devices")).devices.filter(
-          (d) => d.id && !d.is_restricted,
-        );
-    if (!list.length) $("#panel").append("Open Spotify on a device first.");
-    list.forEach((d) =>
-      choice((d.name === device ? "✓  " : "") + d.name, async () => {
-        await action("transfer", d.id);
-        closePanel();
-      }),
-    );
-  } else if (n === "queue") {
-    panel("Up next");
-    results(
-      demo
-        ? [1, 2].map((i) => ({
-            ...songs[(index + i) % 3],
-            uri: (index + i) % 3,
-          }))
-        : (await api("me/player/queue")).queue
-            .filter((t) => t.type === "track")
-            .map(normal),
-    );
-  } else {
-    panel(
-      "Search music",
-      '<form><input required placeholder="Song, artist or playlist"><button aria-label="Search">' +
-        icons.search +
-        "</button></form>",
-    );
-    let f = $("#panel form");
-    f.onsubmit = async (e) => {
-      e.preventDefault();
-      try {
-        let items = await search(f.firstChild.value);
-        if (f.isConnected) {
-          $("#panel").replaceChildren(f);
-          results(items);
-        }
-      } catch (e) {
-        fail(e);
-      }
-    };
-    f.firstChild.focus();
-    if (demo) results(await search(""));
-  }
 }
 async function askAI(q) {
   let g = cfg.AI_PROVIDER === "groq",
@@ -863,67 +604,12 @@ async function ask(q) {
     put("#answer", e.message);
   }
 }
-$("#buddy form").onsubmit = (e) => {
-  e.preventDefault();
-  ask($("#question").value);
-  $("#question").value = "";
-  $("#question").blur();
-};
-all("#chips button").forEach((b) => (b.onclick = () => ask(b.textContent)));
-document.addEventListener("click", async (e) => {
-  let b = e.target.closest("[data-action]");
-  if (!b) return;
-  let n = b.dataset.action;
-  try {
-    if (["home", "music", "buddy"].includes(n)) return view(n);
-    if (n === "close") return closePanel();
-    if (n === "settings") return settings();
-    if (n === "weather") {
-      panel("Weather");
-      $("#panel").append(weatherText);
-      choice("Weather settings", settings);
-      return;
-    }
-    if (n === "night") {
-      save("night", document.body.classList.toggle("night"));
-      return;
-    }
-    if (n === "timer") {
-      save("end", (end = null));
-      clock();
-      return;
-    }
-    if (n === "speech") {
-      if (!window.speechSynthesis) throw Error("Speech output unavailable");
-      speaker = !speaker;
-      b.classList.toggle("on", speaker);
-      if (!speaker) speechSynthesis.cancel();
-      return;
-    }
-    if (n === "voice") {
-      let Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!Rec) throw Error("Voice unavailable. Use the keyboard.");
-      let rec = new Rec();
-      rec.lang = "en-US";
-      rec.onresult = (e) => ask(e.results[0][0].transcript);
-      rec.onerror = () =>
-        put("#answer", "Microphone unavailable. Type your question instead.");
-      rec.start();
-      put("#answer", "Listening…");
-      return;
-    }
-    if (["devices", "search", "queue"].includes(n)) return await openList(n);
-    await action(n);
-  } catch (e) {
-    fail(e);
-  }
-});
 async function start() {
   document.body.classList.toggle("night", !!get("night"));
-  view("home");
+  palette("");
   render();
-  weather();
-  setInterval(weather, 900000);
+  weather().finally(redraw);
+  setInterval(() => weather().finally(redraw), 900000);
   setInterval(() => {
     clock();
     progress();
@@ -947,4 +633,5 @@ async function start() {
   });
   poll();
 }
+
 start().catch(fail);

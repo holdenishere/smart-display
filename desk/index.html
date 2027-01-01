@@ -5,140 +5,18 @@
     <meta name="viewport" content="width=960,viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
     <title>Aura · Desk Buddy</title>
-    <link rel="stylesheet" href="styles.css" />
-    <script src="icons.js"></script>
-    <script defer src="app.js"></script>
-    <script defer src="glass.js"></script>
+    <link rel="stylesheet" href="styles.css?v=3" />
+
+    <script defer src="app.js?v=3"></script>
+    <script defer src="glass.js?v=3"></script>
   </head>
   <body data-theme="dark">
     <main>
-      <div id="ambient">
+      <div id="ambient" data-glisse-backdrop="">
         <div id="mesh"></div>
         <canvas width="1152" height="576"></canvas>
       </div>
-      <section id="home" class="active">
-        <div id="left">
-          <div class="row">
-            <span class="hello"><i></i><span id="greeting"></span></span>
-          </div>
-          <div id="clock"></div>
-          <div id="date"></div>
-          <button class="glass" id="weather" data-action="weather">
-            <span id="sky"></span><strong id="degrees"></strong
-            ><span id="forecast"></span>
-          </button>
-        </div>
-        <article class="glass">
-          <header>
-            <span class="eq"><b></b><b></b><b></b><b></b><b></b></span
-            ><span id="playing"></span
-            ><button
-              data-action="music"
-              data-icon="maximize-2"
-              aria-label="Expand music"
-            ></button>
-          </header>
-          <div class="row info">
-            <img alt="Album artwork" />
-            <div>
-              <h2></h2>
-              <small></small>
-            </div>
-          </div>
-          <div class="controls"></div>
-        </article>
-      </section>
-      <section id="music">
-        <div class="album">
-          <img alt="Album artwork" />
-          <h2></h2>
-          <small></small>
-        </div>
-        <article class="glass">
-          <header>
-            <button
-              data-action="devices"
-              data-icon="speaker"
-              id="device"
-            ></button
-            ><button data-action="queue" data-icon="list-music">Up next</button>
-          </header>
-          <div class="controls"></div>
-          <div class="row volume">
-            <span data-icon="volume-1"></span
-            ><input type="range" aria-label="Volume" id="volume" /><span
-              data-icon="volume-2"
-            ></span>
-          </div>
-          <button data-action="search" data-icon="search">Search music</button>
-        </article>
-      </section>
-      <section id="buddy" class="glass">
-        <header>
-          <span data-icon="sparkles">AI Buddy</span
-          ><button
-            data-action="speech"
-            data-icon="volume-2"
-            aria-label="Read responses aloud"
-          ></button>
-        </header>
-        <div id="answer" aria-live="polite">What can I help with?</div>
-        <div id="chips" class="row">
-          <button data-icon="headphones">Lo-fi focus</button
-          ><button data-icon="skip-forward">Skip track</button
-          ><button data-icon="cloud-sun">Weather today</button
-          ><button data-icon="timer">25m timer</button>
-        </div>
-        <form>
-          <input
-            id="question"
-            placeholder="Ask a question or control your music…"
-            required
-            autocomplete="off"
-          /><button
-            type="button"
-            data-action="voice"
-            data-icon="mic"
-            aria-label="Speak"
-          ></button
-          ><button data-icon="arrow-up" aria-label="Send"></button>
-        </form>
-      </section>
-      <footer>
-        <button
-          class="glass"
-          data-action="night"
-          data-icon="moon"
-          aria-label="Night mode"
-        ></button
-        ><span id="status"></span>
-        <nav class="glass">
-          <button data-action="home" data-icon="house">Home</button
-          ><button data-action="music" data-icon="music-2">Music</button
-          ><button data-action="buddy" data-icon="sparkles">AI Buddy</button>
-        </nav>
-        <button id="timer" data-action="timer" hidden></button
-        ><button
-          class="glass"
-          data-action="settings"
-          data-icon="settings"
-          aria-label="Settings"
-        ></button>
-      </footer>
-      <aside hidden>
-        <article class="glass">
-          <header>
-            <span id="heading"></span
-            ><button
-              data-action="close"
-              data-icon="x"
-              aria-label="Close"
-            ></button>
-          </header>
-          <div id="panel"></div>
-        </article>
-      </aside>
-      <output hidden></output>
+      <div id="root"></div>
     </main>
   </body>
 </html>
