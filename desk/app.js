@@ -43,7 +43,7 @@ function fit() {
 fit();
 window.addEventListener("resize", fit);
 function waves() {
-  const c = $("canvas").getContext("2d");
+  const c = $("#ambient canvas").getContext("2d");
   for (let [y, a, b, d, e, color] of [
     [303, 486, 540, 165, 178, "150,130,255"],
     [270, 560, 430, 188, 247, "100,143,255"],
@@ -144,7 +144,7 @@ async function weather() {
   let f = cfg.TEMP_UNIT === "F",
     sample = cfg.WEATHER_LAT == null || cfg.WEATHER_LON == null;
   if (sample && !demo) {
-    put("#sky", "🌤️");
+    $("#sky").innerHTML = icons["cloud-sun"];
     put("#degrees", "");
     put("#forecast", "Set weather location");
     weatherText = "Enter coordinates in Settings.";
@@ -174,25 +174,25 @@ async function weather() {
       weatherText = "Weather unavailable. Check network and coordinates.";
       put("#forecast", "Weather offline");
       put("#degrees", "");
-      put("#sky", "☁️");
+      $("#sky").innerHTML = icons["cloud"];
       return;
     }
   }
   let [icon, name] =
     code === 0
-      ? ["☀️", "Clear"]
+      ? ["sun", "Clear"]
       : code < 3
-        ? ["🌤️", "Partly cloudy"]
+        ? ["cloud-sun", "Partly cloudy"]
         : code === 3
-          ? ["☁️", "Cloudy"]
+          ? ["cloud", "Cloudy"]
           : code < 50
-            ? ["🌫️", "Fog"]
+            ? ["cloud-fog", "Fog"]
             : code >= 95
-              ? ["⛈️", "Thunderstorms"]
+              ? ["cloud-lightning", "Thunderstorms"]
               : (code >= 71 && code <= 77) || code >= 85
-                ? ["🌨️", "Snow"]
-                : ["🌧️", "Rain"];
-  put("#sky", icon);
+                ? ["cloud-snow", "Snow"]
+                : ["cloud-rain", "Rain"];
+  $("#sky").innerHTML = icons[icon];
   put("#degrees", temp + "°");
   $("#forecast").innerHTML =
     name + "<small>H: " + high + "°　L: " + low + "°</small>";

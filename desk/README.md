@@ -22,3 +22,9 @@ Music commands, timers, weather and basic arithmetic use local rules. Other ques
 ## Local testing
 
 Serve this folder with python -m http.server 8080 --bind 127.0.0.1 and visit http://127.0.0.1:8080/ on the same computer. Register that exact loopback URL separately for local OAuth. The top of app.js holds all defaults. Saved settings override defaults. Lucide icon licenses are in icons-license.txt.
+ 
+## Glass and icons
+
+The dock, moving selection and corner controls use [Glisse](https://github.com/0kzh/glisse) Glass surfaces. Large cards and fallback controls use CSS. Icons including weather are from [Lucide](https://lucide.dev/icons/). All UI assets are served locally.
+
+To rebuild glass.js from glass.jsx, install glisse@1.0.4, react@19.3.1, react-dom@19.3.1 and esbuild@0.28.2 with npm in a development checkout. Run npx esbuild glass.jsx --bundle --minify --target=chrome88 --outfile=glass.js. No build is needed to serve the checked-in files.
